@@ -1,0 +1,20 @@
+type: sections
+sections:
+  - type: grid
+    cards:
+      - type: heading
+        heading_style: title
+        heading: Virtuele Batterij status
+        icon: mdi:battery-90
+      - type: entities
+        title: Virtuele batterij test
+        entities:
+          - entity: input_number.virtuele_batterij_soc
+            name: Batterij SOC
+          - entity: sensor.virtuele_batterij_percentage_2
+            name: Batterij percentage
+          - entity: sensor.virtuele_batterij_status_2
+            name: Status
+          - entity: sensor.p1_meter_power
+            name: P1 vermogen
+
