@@ -1,0 +1,98 @@
+input_number:
+
+  virtuele_batterij_soc:
+    name: Virtuele batterij SOC
+    min: 0
+    max: 5
+    step: 0.01
+    unit_of_measurement: "kWh"
+    mode: box
+    initial: 2.5
+
+template:
+
+  - sensor:
+
+      - name: Virtuele batterij percentage
+        unique_id: virtuele_batterij_percentage
+        unit_of_measurement: "%"
+        state_class: measurement
+        icon: mdi:battery
+        state: >
+          {% set soc = states('input_number.virtuele_batterij_soc') | float(0) %}
+          {{ (soc / 5 * 100) | round(1) }}
+
+      - name: Virtuele batterij status
+        unique_id: virtuele_batterij_status
+        icon: mdi:battery-sync
+        state: >
+          {% set power = states('sensor.p1_meter_power') | float(0) %}
+
+          {% if power < 0 %}
+            Laden
+          {% elif power > 0 %}
+            Ontladen
+          {% else %}
+            Stand-by
+          {% endif %}
+
+automation:
+
+  - id: virtuele_batterij_simulatie_minimaal
+    alias: Virtuele thuisbatterij simulatie minimaal
+    description: Minimale virtuele 5 kWh batterij simulatie.
+    mode: single
+
+    triggers:
+      - trigger: time_pattern
+        minutes: "/1"
+
+    actions:
+      - variables:
+          power: "{{ states('sensor.p1_meter_power') | float(0) }}"
+          soc: "{{ states('input_number.virtuele_batterij_soc') | float(0) }}"
+
+      - choose:
+          # ================================================
+          # LADEN
+          # ================================================
+          - conditions:
+              - condition: template
+                value_template: >
+                  {{ power < 0 and soc < 5 }}
+            sequence:
+              - variables:
+                  charge_power: >
+                    {{ [power | abs, 2500] | min }}
+                  charge_energy: >
+                    {{ (charge_power / 1000 / 60) * 0.95 }}
+                  new_soc: >
+                    {{ [soc + charge_energy, 5] | min }}
+              - action: input_number.set_value
+                target:
+                  entity_id: input_number.virtuele_batterij_soc
+                data:
+                  value: "{{ new_soc | round(3) }}"
+
+          # ================================================
+          # ONTLADEN
+          # ================================================
+          - conditions:
+              - condition: template
+                value_template: >
+                  {{ power > 0 and soc > 0 }}
+            sequence:
+              - variables:
+                  discharge_power: >
+                    {{ [power, 2500] | min }}
+                  discharge_energy: >
+                    {{ (discharge_power / 1000 / 60) / 0.95 }}
+                  new_soc: >
+                    {{ [soc - discharge_energy, 0] | max }}
+              - action: input_number.set_value
+                target:
+                  entity_id: input_number.virtuele_batterij_soc
+                data:
+                  value: "{{ new_soc | round(3) }}"
+
+# end of file
